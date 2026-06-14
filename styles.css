@@ -1,0 +1,762 @@
+/* ==================== 全局样式 ==================== */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    min-width: 1024px; /* 确保页面最小宽度，防止收缩变形 */
+}
+
+:root {
+    --primary: #667eea;
+    --primary-dark: #5a67d8;
+    --secondary: #764ba2;
+    --accent: #f093fb;
+    --dark: #1a1a2e;
+    --dark-light: #16213e;
+    --text: #2d3436;
+    --text-light: #636e72;
+    --bg-light: #f8f9fa;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --white: #ffffff;
+    --border: #e2e8f0;
+    --shadow: rgba(0, 0, 0, 0.1);
+    --shadow-lg: rgba(0, 0, 0, 0.15);
+}
+
+body {
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+    min-height: 100vh;
+    color: var(--text);
+    line-height: 1.6;
+}
+
+/* ==================== 导航栏 ==================== */
+.main-nav {
+    background: var(--dark);
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    box-shadow: 0 2px 20px var(--shadow-lg);
+}
+
+.nav-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    position: relative;
+}
+
+.nav-brand {
+    font-size: 1.5rem;
+    font-weight: 700;
+    background: linear-gradient(90deg, var(--primary), var(--accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    padding: 16px 0;
+}
+
+/* 移动端菜单按钮 */
+.mobile-menu-toggle {
+    display: none;
+    background: none;
+    border: none;
+    color: white;
+    font-size: 1.5rem;
+    cursor: pointer;
+    padding: 8px;
+}
+
+.nav-menu {
+    display: flex;
+    list-style: none;
+    gap: 8px;
+}
+
+.nav-menu a {
+    color: rgba(255, 255, 255, 0.8);
+    text-decoration: none;
+    padding: 20px 16px;
+    border-radius: 8px;
+    transition: all 0.3s ease;
+    font-size: 0.95rem;
+    font-weight: 500;
+}
+
+.nav-menu a:hover,
+.nav-menu a.active {
+    color: var(--white);
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.nav-menu a.active {
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+}
+
+/* ==================== 页面布局 ==================== */
+.page-container {
+    max-width: 1400px;
+    margin: 40px auto;
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 40px;
+    padding: 0 24px;
+    align-items: start; /* 确保sticky定位正常工作 */
+    min-width: 0; /* 允许grid列收缩 */
+}
+
+/* ==================== 侧边栏 ==================== */
+.sidebar {
+    position: sticky;
+    top: 100px;
+    height: fit-content;
+    background: var(--white);
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 4px 20px var(--shadow);
+}
+
+.sidebar-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--dark);
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid var(--primary);
+}
+
+.sidebar-menu {
+    list-style: none;
+}
+
+.sidebar-menu li {
+    margin-bottom: 8px;
+}
+
+.sidebar-menu a {
+    color: var(--text-light);
+    text-decoration: none;
+    display: block;
+    padding: 10px 14px;
+    border-radius: 8px;
+    transition: all 0.2s ease;
+    font-size: 0.95rem;
+}
+
+.sidebar-menu a:hover {
+    background: var(--bg-light);
+    color: var(--primary);
+    padding-left: 20px;
+}
+
+/* ==================== 主内容区 ==================== */
+.content {
+    background: var(--white);
+    border-radius: 16px;
+    padding: 48px;
+    box-shadow: 0 4px 30px var(--shadow);
+    overflow-x: hidden; /* 防止内容溢出导致页面左移 */
+    min-width: 0; /* 允许内容收缩 */
+}
+
+.page-header {
+    margin-bottom: 48px;
+    padding-bottom: 32px;
+    border-bottom: 2px solid var(--border);
+}
+
+.page-header h1 {
+    font-size: 2.5rem;
+    font-weight: 800;
+    color: var(--dark);
+    margin-bottom: 8px;
+}
+
+.page-header .subtitle {
+    font-size: 1.2rem;
+    color: var(--text-light);
+    margin-bottom: 16px;
+}
+
+.header-meta {
+    display: flex;
+    gap: 8px;
+}
+
+.tag {
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    color: white;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+/* ==================== 章节 ==================== */
+.section {
+    margin-bottom: 48px;
+    scroll-margin-top: 120px; /* 锚点跳转时留出顶部空间 */
+}
+
+.section:last-child {
+    margin-bottom: 0;
+}
+
+.section h2 {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--dark);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.section-intro {
+    color: var(--text-light);
+    font-size: 1.05rem;
+    margin-bottom: 24px;
+}
+
+/* ==================== 概念卡片 ==================== */
+.concept-card {
+    display: flex;
+    gap: 20px;
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+    padding: 24px;
+    border-radius: 12px;
+    margin-bottom: 24px;
+}
+
+.card-icon {
+    font-size: 2.5rem;
+    flex-shrink: 0;
+}
+
+.card-content h3 {
+    color: var(--dark);
+    margin-bottom: 12px;
+    font-size: 1.2rem;
+}
+
+.card-content p {
+    color: var(--text-light);
+    line-height: 1.8;
+}
+
+/* ==================== 类比框 ==================== */
+.analogy-block {
+    background: linear-gradient(135deg, #fff3cd 0%, #ffeeba 100%);
+    border-left: 4px solid var(--warning);
+    padding: 20px 24px;
+    border-radius: 0 12px 12px 0;
+    margin: 24px 0;
+}
+
+.analogy-icon {
+    font-size: 1.5rem;
+    margin-bottom: 8px;
+}
+
+.analogy-content {
+    color: #856404;
+    line-height: 1.7;
+}
+
+/* ==================== 流程图 ==================== */
+.flow-diagram {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg-light);
+    padding: 32px;
+    border-radius: 16px;
+    margin: 24px 0;
+}
+
+.flow-step {
+    flex: 1;
+    text-align: center;
+}
+
+.step-number {
+    width: 48px;
+    height: 48px;
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    color: white;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0 auto 16px;
+}
+
+.step-content h4 {
+    color: var(--dark);
+    margin-bottom: 8px;
+    font-size: 1.1rem;
+}
+
+.step-content p {
+    color: var(--text-light);
+    font-size: 0.9rem;
+}
+
+.flow-arrow {
+    font-size: 2rem;
+    color: var(--primary);
+    padding: 0 16px;
+}
+
+/* ==================== 代码块 ==================== */
+.code-snippet {
+    background: #2d2d2d;
+    border-radius: 12px;
+    overflow: hidden;
+    margin: 24px 0;
+}
+
+.snippet-header {
+    background: #3d3d3d;
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.snippet-title {
+    color: #ccc;
+    font-size: 0.9rem;
+    font-family: 'Consolas', monospace;
+}
+
+.code-snippet pre {
+    margin: 0;
+    padding: 20px;
+    overflow-x: auto;
+}
+
+.code-snippet code {
+    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+/* ==================== 架构图 ==================== */
+.arch-diagram {
+    background: #1a1a2e;
+    border-radius: 12px;
+    padding: 20px;
+    overflow-x: auto;
+    margin: 24px 0;
+}
+
+.ascii-art {
+    color: #e0e0e0;
+    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    white-space: pre;
+    margin: 0;
+}
+
+.architecture-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    margin: 24px 0;
+}
+
+.arch-module {
+    background: var(--white);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.arch-module.retrieval { border-color: var(--success); }
+.arch-module.knowledge { border-color: var(--warning); }
+.arch-module.generation { border-color: var(--primary); }
+
+.module-header {
+    padding: 16px 20px;
+    font-weight: 600;
+    color: white;
+}
+
+.arch-module.retrieval .module-header { background: var(--success); }
+.arch-module.knowledge .module-header { background: var(--warning); }
+.arch-module.generation .module-header { background: var(--primary); }
+
+.module-body {
+    padding: 20px;
+}
+
+.module-body ul {
+    list-style: none;
+}
+
+.module-body li {
+    padding: 8px 0;
+    color: var(--text-light);
+    font-size: 0.95rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.module-body li:last-child {
+    border-bottom: none;
+}
+
+.module-body li strong {
+    color: var(--dark);
+}
+
+/* ==================== 警告框 ==================== */
+.warning-box {
+    background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+    border-left: 4px solid var(--warning);
+    padding: 20px 24px;
+    border-radius: 0 12px 12px 0;
+    margin: 24px 0;
+    color: #92400e;
+}
+
+/* ==================== 对比表格 ==================== */
+.table-container {
+    overflow-x: auto;
+    margin: 24px 0;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.comparison-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--white);
+    box-shadow: 0 2px 12px var(--shadow);
+}
+
+.comparison-table th,
+.comparison-table td {
+    padding: 16px 20px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+.comparison-table th {
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    color: white;
+    font-weight: 600;
+    font-size: 1rem;
+}
+
+.comparison-table tr:last-child td {
+    border-bottom: none;
+}
+
+.comparison-table tr:hover td {
+    background: var(--bg-light);
+}
+
+.comparison-table .positive {
+    color: var(--success);
+    font-weight: 500;
+}
+
+.comparison-table .negative {
+    color: var(--danger);
+    font-weight: 500;
+}
+
+/* ==================== 场景卡片 ==================== */
+.scenario-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    margin: 24px 0;
+}
+
+.scenario-card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    padding: 24px;
+    border-radius: 12px;
+    text-align: center;
+    transition: all 0.3s ease;
+}
+
+.scenario-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 24px var(--shadow);
+    border-color: var(--primary);
+}
+
+.scenario-icon {
+    font-size: 2.5rem;
+    margin-bottom: 16px;
+}
+
+.scenario-card h4 {
+    color: var(--dark);
+    margin-bottom: 8px;
+    font-size: 1.1rem;
+}
+
+.scenario-card p {
+    color: var(--text-light);
+    font-size: 0.9rem;
+}
+
+/* ==================== 优势网格 ==================== */
+.advantage-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+    margin: 24px 0;
+}
+
+.advantage-item {
+    display: flex;
+    gap: 16px;
+    padding: 20px;
+    background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
+    border-radius: 12px;
+    border-left: 4px solid var(--success);
+}
+
+.advantage-icon {
+    font-size: 2rem;
+    flex-shrink: 0;
+}
+
+.advantage-text strong {
+    color: var(--dark);
+    display: block;
+    margin-bottom: 4px;
+}
+
+.advantage-text p {
+    color: var(--text-light);
+    font-size: 0.95rem;
+}
+
+/* ==================== 局限性列表 ==================== */
+.limitation-list {
+    margin: 24px 0;
+}
+
+.limitation-item {
+    display: flex;
+    gap: 16px;
+    padding: 20px;
+    background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%);
+    border-radius: 12px;
+    border-left: 4px solid var(--danger);
+    margin-bottom: 16px;
+}
+
+.limitation-warning {
+    font-size: 1.5rem;
+    flex-shrink: 0;
+}
+
+.limitation-content strong {
+    color: #721c24;
+    display: block;
+    margin-bottom: 4px;
+}
+
+.limitation-content p {
+    color: #721c24;
+    font-size: 0.95rem;
+    opacity: 0.9;
+}
+
+/* ==================== 术语表 ==================== */
+.glossary-list {
+    margin: 24px 0;
+}
+
+.glossary-item {
+    padding: 16px 20px;
+    background: var(--bg-light);
+    border-radius: 8px;
+    margin-bottom: 12px;
+}
+
+.glossary-item dt {
+    color: var(--dark);
+    font-weight: 600;
+    font-size: 1.05rem;
+    margin-bottom: 6px;
+}
+
+.glossary-item dd {
+    color: var(--text-light);
+    padding-left: 16px;
+    border-left: 2px solid var(--primary);
+}
+
+/* ==================== 导航卡片 ==================== */
+.navigation-section {
+    margin-top: 48px;
+}
+
+.nav-card {
+    background: linear-gradient(135deg, var(--dark) 0%, var(--dark-light) 100%);
+    padding: 32px;
+    border-radius: 16px;
+    text-align: center;
+    color: white;
+}
+
+.nav-card h3 {
+    font-size: 1.5rem;
+    margin-bottom: 12px;
+}
+
+.nav-card p {
+    opacity: 0.8;
+    margin-bottom: 24px;
+}
+
+.nav-button {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    color: white;
+    padding: 14px 32px;
+    border-radius: 30px;
+    text-decoration: none;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.nav-button:hover {
+    transform: scale(1.05);
+    box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+}
+
+/* ==================== 页脚 ==================== */
+.footer {
+    text-align: center;
+    padding: 40px 24px;
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 0.95rem;
+}
+
+/* ==================== 响应式 ==================== */
+@media (max-width: 1200px) {
+    .page-container {
+        grid-template-columns: 240px 1fr;
+    }
+    
+    .architecture-grid,
+    .scenario-cards {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 900px) {
+    .page-container {
+        grid-template-columns: 1fr;
+        padding: 0 16px;
+    }
+    
+    .sidebar {
+        position: static;
+        margin-bottom: 20px;
+        padding: 16px;
+    }
+    
+    .sidebar-menu {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    
+    .sidebar-menu li {
+        margin-bottom: 0;
+    }
+    
+    .sidebar-menu a {
+        padding: 8px 12px;
+        font-size: 0.85rem;
+    }
+    
+    /* 移动端导航菜单 */
+    .nav-menu {
+        display: none;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: var(--dark);
+        flex-direction: column;
+        padding: 16px;
+        gap: 8px;
+        box-shadow: 0 4px 20px var(--shadow-lg);
+    }
+    
+    .nav-menu.active {
+        display: flex;
+    }
+    
+    .nav-menu a {
+        padding: 12px 16px;
+        border-radius: 8px;
+    }
+    
+    .nav-menu a:hover,
+    .nav-menu a.active {
+        background: rgba(255, 255, 255, 0.1);
+    }
+    
+    /* 汉堡菜单按钮 */
+    .mobile-menu-toggle {
+        display: block;
+        background: none;
+        border: none;
+        color: white;
+        font-size: 1.5rem;
+        cursor: pointer;
+        padding: 8px;
+    }
+    
+    .architecture-grid,
+    .scenario-cards,
+    .advantage-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .flow-diagram {
+        flex-direction: column;
+        gap: 20px;
+    }
+    
+    .flow-arrow {
+        transform: rotate(90deg);
+    }
+    
+    .content {
+        padding: 24px;
+    }
+    
+    .page-header h1 {
+        font-size: 1.8rem;
+    }
+}

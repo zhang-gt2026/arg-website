@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG 系统架构设计 - 生产级架构详解</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+</head>
+<body>
+    <nav class="main-nav">
+        <div class="nav-container">
+            <div class="nav-brand">RAG Master</div>
+            <button class="mobile-menu-toggle" onclick="toggleMobileMenu()">☰</button>
+            <ul class="nav-menu" id="navMenu">
+                <li><a href="简介.html">简介</a></li>
+                <li><a href="01首页RAG技术入门.html">入门</a></li>
+                <li><a href="02深度解析.html">深度解析</a></li>
+                <li><a href="03架构设计.html" class="active">架构设计</a></li>
+                <li><a href="04实战实现.html">实战实现</a></li>
+                <li><a href="05踩坑笔记.html">踩坑笔记</a></li>
+                <li><a href="06向量数据库对比.html">向量数据库</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="page-container">
+        <aside class="sidebar">
+            <div class="sidebar-title">目录导航</div>
+            <ul class="sidebar-menu">
+                <li><a href="#architecture-overview">架构总览</a></li>
+                <li><a href="#data-pipeline">数据管道</a></li>
+                <li><a href="#inference-pipeline">推理管道</a></li>
+                <li><a href="#scale-design">扩展设计</a></li>
+                <li><a href="#tech-stack">技术选型</a></li>
+                <li><a href="#cost-analysis">成本分析</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <header class="page-header">
+                <h1>RAG 系统架构设计</h1>
+                <p class="subtitle">从0到1设计生产级RAG系统</p>
+                <div class="header-meta">
+                    <span class="tag">架构</span>
+                    <span class="tag">设计</span>
+                    <span class="tag">生产级</span>
+                </div>
+            </header>
+
+            <section id="architecture-overview" class="section">
+                <h2>🏗️ 架构总览</h2>
+                <p class="section-intro">做架构这么多年，我深刻体会到：好的架构是演进出来的，不是设计出来的。但有些原则必须在开始就定好。</p>
+
+                <div class="arch-diagram">
+                    <pre class="ascii-art">
+┌─────────────────────────────────────────────────────────────────────┐
+│                           RAG 系统架构                                │
+├─────────────────────────────────────────────────────────────────────┤
+│                                                                      │
+│   ┌──────────────┐         ┌──────────────┐         ┌────────────┐ │
+│   │   用户请求    │────────▶│   API Gateway │────────▶│  路由层    │ │
+│   └──────────────┘         └──────────────┘         └─────┬──────┘ │
+│                                                            │        │
+│                                                            ▼        │
+│   ┌────────────────────────────────────────────────────────────────┐ │
+│   │                        推理管道 (Inference Pipeline)            │ │
+│   │  ┌─────────┐    ┌─────────┐    ┌─────────┐    ┌─────────┐   │ │
+│   │  │ Query   │───▶│ Retrieval│───▶│ Rerank  │───▶│  LLM    │   │ │
+│   │  │ Parse   │    │ (Vector+ │    │ (Cross  │    │ Generate│   │ │
+│   │  │         │    │  BM25)   │    │ encoder)│    │         │   │ │
+│   │  └─────────┘    └─────────┘    └─────────┘    └────┬────┘   │ │
+│   └──────────────────────────────────────────────────────┼────────┘ │
+│                                                            │        │
+│   ┌────────────────────────────────────────────────────────────────┐ │
+│   │                        数据管道 (Data Pipeline)                 │ │
+│   │  ┌─────────┐    ┌─────────┐    ┌─────────┐    ┌─────────┐   │ │
+│   │  │ Document│───▶│ Loader  │───▶│ Chunk   │───▶│ Embed   │   │ │
+│   │  │ Sources │    │         │    │         │    │ + Index │   │ │
+│   │  └─────────┘    └─────────┘    └─────────┘    └────┬────┘   │ │
+│   │                                                   │         │ │
+│   │  ┌─────────────────────────────────────────────────┘         │ │
+│   │  │                                                          │ │
+│   │  ▼                                                          │ │
+│   │  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────┐│ │
+│   │  │  Vector Store    │  │  BM25 Index      │  │ Meta Store  ││ │
+│   │  │  (Pinecone等)    │  │  (Elasticsearch) │  │ (PostgreSQL) ││ │
+│   │  └──────────────────┘  └──────────────────┘  └──────────────┘│ │
+│   └────────────────────────────────────────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────────────┘
+                    </pre>
+                </div>
+
+                <div class="arch-principles">
+                    <h3>📐 架构设计原则</h3>
+                    <div class="principle-cards">
+                        <div class="principle-card">
+                            <div class="principle-icon">1</div>
+                            <div class="principle-content">
+                                <h4>模块化</h4>
+                                <p>每个组件独立可替换，检索器可以换，LLM可以换，数据源可以换。</p>
+                            </div>
+                        </div>
+                        <div class="principle-card">
+                            <div class="principle-icon">2</div>
+                            <div class="principle-content">
+                                <h4>可观测性</h4>
+                                <p>每个环节都要有日志和指标，方便定位问题和优化。</p>
+                            </div>
+                        </div>
+                        <div class="principle-card">
+                            <div class="principle-icon">3</div>
+                            <div class="principle-content">
+                                <h4>容错设计</h4>
+                                <p>LLM超时、向量库宕机，都要能降级而不是整体不可用。</p>
+                            </div>
+                        </div>
+                        <div class="principle-card">
+                            <div class="principle-icon">4</div>
+                            <div class="principle-content">
+                                <h4>成本意识</h4>
+                                <p>向量检索比LLM调用便宜很多，合理的设计能省大量经费。</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="data-pipeline" class="section">
+                <h2>📥 数据管道</h2>
+                <p class="section-intro">数据管道是RAG的根基。垃圾进，垃圾出——这句话在RAG里比任何地方都适用。</p>
+
+                <div class="pipeline-stages">
+                    <div class="stage-card">
+                        <div class="stage-header">Stage 1: 数据采集</div>
+                        <div class="stage-body">
+                            <p><strong>数据源类型：</strong></p>
+                            <ul>
+                                <li>结构化数据（数据库、API）</li>
+                                <li>半结构化（JSON、XML、HTML）</li>
+                                <li>非结构化（PDF、Word、Markdown）</li>
+                                <li>多媒体（图片、音频、视频）</li>
+                            </ul>
+                            <p><strong>关键考虑：</strong></p>
+                            <ul>
+                                <li>数据更新频率（实时、定时、批量）</li>
+                                <li>数据权限和隐私</li>
+                                <li>数据去重和清洗</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="stage-arrow">→</div>
+
+                    <div class="stage-card">
+                        <div class="stage-header">Stage 2: 文档解析</div>
+                        <div class="stage-body">
+                            <p><strong>解析挑战：</strong></p>
+                            <ul>
+                                <li>PDF：表格、图像、公式提取</li>
+                                <li>Word：段落结构、标题层级</li>
+                                <li>HTML：去除噪音，保留语义结构</li>
+                            </ul>
+                            <p><strong>工具推荐：</strong></p>
+                            <ul>
+                                <li>PDFMiner / PyMuPDF / pdfplumber</li>
+                                <li>python-docx</li>
+                                <li>BeautifulSoup</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="stage-arrow">→</div>
+
+                    <div class="stage-card">
+                        <div class="stage-header">Stage 3: 文本分块</div>
+                        <div class="stage-body">
+                            <p><strong>分块策略选择：</strong></p>
+                            <ul>
+                                <li>固定大小：简单场景</li>
+                                <li>语义分块：复杂文档</li>
+                                <li>结构分块：保持层级</li>
+                            </ul>
+                            <p><strong>元数据保留：</strong></p>
+                            <ul>
+                                <li>来源文档ID</li>
+                                <li>页码/章节</li>
+                                <li>创建时间</li>
+                                <li>权限级别</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="stage-arrow">→</div>
+
+                    <div class="stage-card highlight">
+                        <div class="stage-header">Stage 4: 向量化+索引</div>
+                        <div class="stage-body">
+                            <p><strong>Embedding选择：</strong></p>
+                            <ul>
+                                <li>通用场景：OpenAI ada-002</li>
+                                <li>中文场景：BGE、m3e</li>
+                                <li>垂类场景：领域微调模型</li>
+                            </ul>
+                            <p><strong>索引优化：</strong></p>
+                            <ul>
+                                <li>批量向量化（Batching）</li>
+                                <li>增量索引</li>
+                                <li>索引分层</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="code-snippet">
+                    <div class="snippet-header">
+                        <span class="snippet-title">完整数据管道示例</span>
+                    </div>
+                    <pre><code class="language-python">from dataclasses import dataclass
+from typing import List, Optional
+import asyncio
+
+@dataclass
+class Document:
+    id: str
+    content: str
+    metadata: dict
+
+class DataPipeline:
+    def __init__(
+        self,
+        loader: DocumentLoader,
+        parser: DocumentParser,
+        chunker: TextChunker,
+        embedder: Embedder,
+        vector_store: VectorStore,
+        meta_store: MetadataStore,
+    ):
+        self.loader = loader
+        self.parser = parser
+        self.chunker = chunker
+        self.embedder = embedder
+        self.vector_store = vector_store
+        self.meta_store = meta_store
+
+    async def process_document(self, doc_path: str, update: bool = False) -> int:
+        """处理单个文档，返回chunk数量"""
+        # 1. 加载原始文档
+        raw_doc = await self.loader.load(doc_path)
+        
+        # 2. 解析为标准格式
+        parsed = self.parser.parse(raw_doc)
+        
+        # 3. 分块
+        chunks = self.chunker.chunk(parsed.content)
+        
+        # 4. 构建Chunk对象
+        chunk_docs = [
+            Document(
+                id=f"{parsed.id}_chunk_{i}",
+                content=chunk,
+                metadata={
+                    **parsed.metadata,
+                    "chunk_index": i,
+                    "source": parsed.source,
+                }
+            )
+            for i, chunk in enumerate(chunks)
+        ]
+        
+        # 5. 批量向量化
+        vectors = await self.embedder.embed_batch([c.content for c in chunk_docs])
+        
+        # 6. 存储到向量库
+        await self.vector_store.upsert(
+            ids=[c.id for c in chunk_docs],
+            vectors=vectors,
+            documents=[c.content for c in chunk_docs],
+            metadatas=[c.metadata for c in chunk_docs],
+        )
+        
+        # 7. 存储元数据
+        await self.meta_store.upsert_document(parsed.id, parsed.metadata)
+        
+        # 8. 更新BM25索引（如使用）
+        if hasattr(self, 'bm25_index'):
+            self.bm25_index.add_chunk(chunks)
+        
+        return len(chunks)
+
+    async def process_batch(self, doc_paths: List[str], workers: int = 4) -> dict:
+        """批量处理文档，支持并发"""
+        semaphore = asyncio.Semaphore(workers)
+        
+        async def process_with_limit(path):
+            async with semaphore:
+                return await self.process_document(path)
+        
+        results = await asyncio.gather(*[process_with_limit(p) for p in doc_paths])
+        return {"total_chunks": sum(results), "total_docs": len(doc_paths)}</code></pre>
+                </div>
+            </section>
+
+            <section id="inference-pipeline" class="section">
+                <h2">⚡ 推理管道</h2>
+                <p class="section-intro">推理管道的目标就一个：又快又准地把答案返回给用户。</p>
+
+                <div class="inference-flow">
+                    <div class="flow-step">
+                        <div class="step-number">1</div>
+                        <div class="step-title">Query解析</div>
+                        <p>意图识别、关键词提取、query改写</p>
+                    </div>
+                    <div class="flow-arrow">→</div>
+                    <div class="flow-step">
+                        <div class="step-number">2</div>
+                        <div class="step-title">混合检索</div>
+                        <p>向量检索 + BM25，并行执行</p>
+                    </div>
+                    <div class="flow-arrow">→</div>
+                    <div class="flow-step">
+                        <div class="step-number">3</div>
+                        <div class="step-title">Rerank</div>
+                        <p>精细化重排，提升相关性</p>
+                    </div>
+                    <div class="flow-arrow">→</div>
+                    <div class="flow-step">
+                        <div class="step-number">4</div>
+                        <div class="step-title">Prompt组装</div>
+                        <p>选择Top-K，构建完整Prompt</p>
+                    </div>
+                    <div class="flow-arrow">→</div>
+                    <div class="flow-step highlight">
+                        <div class="step-number">5</div>
+                        <div class="step-title">LLM生成</div>
+                        <p>流式输出，返回答案</p>
+                    </div>
+                </div>
+
+                <div class="query-optimizations">
+                    <h3>🔧 Query优化技术</h3>
+                    
+                    <div class="optimization-card">
+                        <h4>Query Expansion / 改写</h4>
+                        <p>用户问题往往不够精确，需要扩展或改写。</p>
+                        <pre><code class="language-python"># HyDE (Hypothetical Document Embeddings)
+async def hyde_expansion(query: str, llm) -> List[str]:
+    """生成假设性答案，用它来检索"""
+    prompt = f"假设你是相关领域的专家，请简要回答以下问题：\n{query}\n\n回答："
+    hypothetical = await llm.generate(prompt)
+    return [query, hypothetical]  # 用原问题和假设答案一起检索
+
+# Query Decomposition / 分解
+def decompose_query(query: str) -> List[str]:
+    """将复杂问题分解为简单子问题"""
+    # 简单实现，实际可用LLM来做
+    sub_queries = []
+    if "且" in query or "并且" in query:
+        parts = query.replace("且", "|||").replace("并且", "|||").split("|||")
+        sub_queries.extend([p.strip() for p in parts])
+    else:
+        sub_queries.append(query)
+    return sub_queries</code></pre>
+                    </div>
+
+                    <div class="optimization-card">
+                        <h4>上下文窗口优化</h4>
+                        <p>不是所有检索结果都放进上下文，需要筛选和压缩。</p>
+                        <pre><code class="language-python">def optimize_context(chunks: List[Chunk], max_tokens: int, llm_tokenizer) -> str:
+    """选择和压缩最相关的上下文"""
+    context_parts = []
+    current_tokens = 0
+    
+    # 按相关性排序
+    sorted_chunks = sorted(chunks, key=lambda x: x.score, reverse=True)
+    
+    for chunk in sorted_chunks:
+        chunk_tokens = len(llm_tokenizer.encode(chunk.content))
+        
+        if current_tokens + chunk_tokens > max_tokens:
+            # 尝试截断而非丢弃
+            remaining_tokens = max_tokens - current_tokens
+            if remaining_tokens > 200:  # 至少保留一些内容
+                truncated = truncate_to_token_count(chunk.content, remaining_tokens, llm_tokenizer)
+                context_parts.append(truncated)
+            break
+        
+        context_parts.append(chunk.content)
+        current_tokens += chunk_tokens
+    
+    return "\n---\n".join(context_parts)</code></pre>
+                    </div>
+                </div>
+
+                <div class="streaming-design">
+                    <h3>🌊 流式输出设计</h3>
+                    <p>对于长回答，流式输出能显著提升用户体验。</p>
+                    <pre><code class="language-python">async def streaming_generate(
+    query: str,
+    context: str,
+    llm,
+    callback  # 回调函数，用于推送每个token
+):
+    prompt = f"基于以下内容回答：\n{context}\n\n问题：{query}"
+    
+    async for token in llm.stream_generate(prompt):
+        await callback(token)  # 前端可以逐字显示
+
+# 前端示例 (JavaScript)
+async function streamResponse(query) {
+    const response = await fetch('/api/query', {
+        method: 'POST',
+        body: JSON.stringify({ query })
+    });
+    
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        
+        const token = decoder.decode(value);
+        document.getElementById('answer').textContent += token;
+    }
+}</code></pre>
+                </div>
+            </section>
+
+            <section id="scale-design" class="section">
+                <h2>📈 扩展设计</h2>
+                <p class="section-intro">从小到大的扩展路径，每个阶段都有不同的挑战。</p>
+
+                <div class="scale-stages">
+                    <div class="scale-stage">
+                        <div class="stage-badge">阶段1</div>
+                        <h4>POC / Demo</h4>
+                        <ul>
+                            <li>单节点部署</li>
+                            <li>ChromaDB / SQLite</li>
+                            <li>OpenAI API</li>
+                            <li>快速验证概念</li>
+                        </ul>
+                        <div class="stage-limitation">瓶颈：数据量、并发</div>
+                    </div>
+
+                    <div class="scale-stage">
+                        <div class="stage-badge">阶段2</div>
+                        <h4>小规模生产</h4>
+                        <ul>
+                            <li>Milvus / Qdrant</li>
+                            <li>本地Embedding</li>
+                            <li>混合部署</li>
+                            <li>基础监控</li>
+                        </ul>
+                        <div class="stage-limitation">瓶颈：向量库扩展</div>
+                    </div>
+
+                    <div class="scale-stage">
+                        <div class="stage-badge">阶段3</div>
+                        <h4>大规模生产</h4>
+                        <ul>
+                            <li>Pinecone / Weaviate Cloud</li>
+                            <li>多路召回</li>
+                            <li>分布式LLM</li>
+                            <li>完整可观测性</li>
+                        </ul>
+                        <div class="stage-limitation">瓶颈：成本、延迟</div>
+                    </div>
+
+                    <div class="scale-stage highlight">
+                        <div class="stage-badge">阶段4</div>
+                        <h4>企业级</h4>
+                        <ul>
+                            <li>多租户隔离</li>
+                            <li>全球化部署</li>
+                            <li>定制化模型</li>
+                            <li>SLA保障</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="cache-strategy">
+                    <h3>⚡ 缓存策略</h3>
+                    <p>对于重复查询，缓存能显著降低成本和延迟。</p>
+                    <pre><code class="language-python">from functools import lru_cache
+import hashlib
+
+class QueryCache:
+    def __init__(self, redis_client, ttl: int = 3600):
+        self.redis = redis_client
+        self.ttl = ttl
+    
+    def _make_key(self, query: str, top_k: int, context_hash: str) -> str:
+        """生成缓存键"""
+        key_str = f"{query}:{top_k}:{context_hash}"
+        return f"rag:cache:{hashlib.md5(key_str.encode()).hexdigest()}"
+    
+    async def get(self, query: str, top_k: int, context_hash: str) -> Optional[str]:
+        key = self._make_key(query, top_k, context_hash)
+        result = await self.redis.get(key)
+        return result
+    
+    async def set(self, query: str, top_k: int, context_hash: str, answer: str):
+        key = self._make_key(query, top_k, context_hash)
+        await self.redis.setex(key, self.ttl, answer)
+
+# 使用示例
+cache = QueryCache(redis_client)
+
+async def cached_query(query: str):
+    # 先查缓存
+    cached = await cache.get(query, top_k=5, context_hash="current")
+    if cached:
+        return cached
+    
+    # 缓存未命中，执行检索
+    answer = await rag_query(query)
+    
+    # 存入缓存
+    await cache.set(query, top_k=5, context_hash="current", answer=answer)
+    return answer</code></pre>
+                </div>
+            </section>
+
+            <section id="tech-stack" class="section">
+                <h2>🛠️ 技术选型</h2>
+                
+                <div class="stack-grid">
+                    <div class="stack-category">
+                        <h4>向量数据库</h4>
+                        <ul>
+                            <li><strong>Pinecone</strong> - 云原生，省心</li>
+                            <li><strong>Milvus</strong> - 开源，可私有</li>
+                            <li><strong>Qdrant</strong> - Rust实现，高性能</li>
+                            <li><strong>Weaviate</strong> - 混合检索强</li>
+                            <li><strong>Chroma</strong> - 轻量，POC首选</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="stack-category">
+                        <h4>Embedding模型</h4>
+                        <ul>
+                            <li><strong>OpenAI ada-002</strong> - 通用，稳定</li>
+                            <li><strong>BGE</strong> - 中文开源首选</li>
+                            <li><strong>m3e</strong> - 中文，轻量</li>
+                            <li><strong>E5</strong> - 多语言支持</li>
+                            <li><strong>GTE</strong> - 阿里开源</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="stack-category">
+                        <h4>LLM</h4>
+                        <ul>
+                            <li><strong>GPT-4</strong> - 效果最佳</li>
+                            <li><strong>GPT-3.5-turbo</strong> - 性价比</li>
+                            <li><strong>Claude</strong> - 长上下文</li>
+                            <li><strong>通义千问</strong> - 中文开源</li>
+                            <li><strong>ChatGLM</strong> - 本地部署</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="stack-category">
+                        <h4>框架</h4>
+                        <ul>
+                            <li><strong>LangChain</strong> - 功能全，学习曲线陡</li>
+                            <li><strong>LlamaIndex</strong> - 数据优先</li>
+                            <li><strong>Haystack</strong> - 模块化</li>
+                            <li><strong>DSPy</strong> - 编程式Prompt</li>
+                            <li><strong>自研</strong> - 生产推荐</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section id="cost-analysis" class="section">
+                <h2>💰 成本分析</h2>
+                <p class="section-intro">做架构不懂成本，就是耍流氓。</p>
+
+                <div class="cost-breakdown">
+                    <table class="comparison-table">
+                        <thead>
+                            <tr>
+                                <th>成本项</th>
+                                <th>说明</th>
+                                <th>优化建议</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>LLM调用</strong></td>
+                                <td>按token计费，是最大成本来源</td>
+                                <td>减少context长度、启用缓存、使用小模型</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Embedding</strong></td>
+                                <td>文档向量化一次性成本</td>
+                                <td>批量处理、选轻量模型</td>
+                            </tr>
+                            <tr>
+                                <td><strong>向量存储</strong></td>
+                                <td>云服务按存储量和查询量计费</td>
+                                <td>定期清理过期数据、选合适套餐</td>
+                            </tr>
+                            <tr>
+                                <td><strong>计算资源</strong></td>
+                                <td>自部署时的服务器成本</td>
+                                <td>按需扩展、用Spot实例</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="cost-estimation">
+                    <h4>📊 成本估算示例</h4>
+                    <p>假设：每天10000次查询，平均每次查询检索5个文档，上下文平均2000 tokens</p>
+                    <ul>
+                        <li>LLM成本：10000 × 2000 tokens × $0.002/1K tokens = <strong>$40/天</strong></li>
+                        <li>Embedding成本：一次性约 $5-20（取决于数据量）</li>
+                        <li>向量存储：约 $20-50/月</li>
+                        <li><strong>月度总计：约 $1300-1700</strong></li>
+                    </ul>
+                </div>
+
+                <div class="senior-tip">
+                    <strong>💡 成本优化经验：</strong>
+                    <ul>
+                        <li>先用小模型/少context做快速筛选，再用大模型精修</li>
+                        <li>用户问题有30%是重复的，缓存能省大量成本</li>
+                        <li>非实时场景可以用异步批处理</li>
+                        <li>考虑用开源模型替代API调用，长期来看更划算</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="section navigation-section">
+                <div class="nav-card">
+                    <h3>💻 接下来：实战实现</div>
+                    <p>理论讲完了，该动手写代码了。</p>
+                    <a href="04实战实现.html" class="nav-button">开始实战 →</a>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <footer class="footer">
+        <p>RAG 技术全景 | 资深程序员的实战经验总结</p>
+    </footer>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+    <script>
+        function toggleMobileMenu() {
+            const menu = document.getElementById('navMenu');
+            menu.classList.toggle('active');
+        }
+        document.querySelectorAll('.nav-menu a').forEach(link => {
+            link.addEventListener('click', () => {
+                const menu = document.getElementById('navMenu');
+                if (menu.classList.contains('active')) {
+                    menu.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

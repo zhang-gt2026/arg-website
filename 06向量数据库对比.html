@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>向量数据库对比 - RAG 技术选型</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+</head>
+<body>
+    <nav class="main-nav">
+        <div class="nav-container">
+            <div class="nav-brand">RAG Master</div>
+            <button class="mobile-menu-toggle" onclick="toggleMobileMenu()">☰</button>
+            <ul class="nav-menu" id="navMenu">
+                <li><a href="简介.html">简介</a></li>
+                <li><a href="01首页RAG技术入门.html">入门</a></li>
+                <li><a href="02深度解析.html">深度解析</a></li>
+                <li><a href="03架构设计.html">架构设计</a></li>
+                <li><a href="04实战实现.html">实战实现</a></li>
+                <li><a href="05踩坑笔记.html">踩坑笔记</a></li>
+                <li><a href="06向量数据库对比.html" class="active">向量数据库</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="page-container">
+        <aside class="sidebar">
+            <div class="sidebar-title">目录导航</div>
+            <ul class="sidebar-menu">
+                <li><a href="#overview">概览</a></li>
+                <li><a href="#comparison">详细对比</a></li>
+                <li><a href="#use-cases">选型建议</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <header class="page-header">
+                <h1>向量数据库对比</h1>
+                <p class="subtitle">主流向量数据库深度分析与选型指南</p>
+                <div class="header-meta">
+                    <span class="tag">数据库</span>
+                    <span class="tag">选型</span>
+                    <span class="tag">对比</span>
+                </div>
+            </header>
+
+            <section id="overview" class="section">
+                <h2>📊 概览</h2>
+                <p class="section-intro">向量数据库是RAG系统的核心组件之一。我见过太多项目在选型时草率决定，上线后才发现各种问题。这个页面帮你做出明智的选择。</p>
+
+                <div class="db-overview-grid">
+                    <div class="db-overview-card">
+                        <div class="db-icon">🗄️</div>
+                        <h4>ChromaDB</h4>
+                        <p>轻量级，适合POC和小规模项目</p>
+                        <div class="db-tags">
+                            <span class="tag-sm">简单易用</span>
+                            <span class="tag-sm">Python优先</span>
+                        </div>
+                    </div>
+                    <div class="db-overview-card">
+                        <div class="db-icon">🚀</div>
+                        <h4>Qdrant</h4>
+                        <p>Rust实现，高性能，适合生产环境</p>
+                        <div class="db-tags">
+                            <span class="tag-sm">高性能</span>
+                            <span class="tag-sm">自部署</span>
+                        </div>
+                    </div>
+                    <div class="db-overview-card">
+                        <div class="db-icon">🔷</div>
+                        <h4>Milvus</h4>
+                        <p>开源标杆，支持大规模分布式</p>
+                        <div class="db-tags">
+                            <span class="tag-sm">大规模</span>
+                            <span class="tag-sm">成熟</span>
+                        </div>
+                    </div>
+                    <div class="db-overview-card">
+                        <div class="db-icon">☁️</div>
+                        <h4>Pinecone</h4>
+                        <p>云原生托管，零运维</p>
+                        <div class="db-tags">
+                            <span class="tag-sm">托管服务</span>
+                            <span class="tag-sm">企业级</span>
+                        </div>
+                    </div>
+                    <div class="db-overview-card">
+                        <div class="db-icon">🌊</div>
+                        <h4>Weaviate</h4>
+                        <p>内置Module生态，混合检索强</p>
+                        <div class="db-tags">
+                            <span class="tag-sm">混合检索</span>
+                            <span class="tag-sm">Module化</span>
+                        </div>
+                    </div>
+                    <div class="db-overview-card">
+                        <div class="db-icon">🐘</div>
+                        <h4>pgvector</h4>
+                        <p>PostgreSQL扩展，成本低</p>
+                        <div class="db-tags">
+                            <span class="tag-sm">低成本</span>
+                            <span class="tag-sm">已有PG首选</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="comparison" class="section">
+                <h2>⚖️ 详细对比</h2>
+
+                <div class="full-comparison">
+                    <div class="table-container">
+                        <table class="comparison-table">
+                            <thead>
+                                <tr>
+                                <th>数据库</th>
+                                <th>类型</th>
+                                <th>规模</th>
+                                <th>性能</th>
+                                <th>延迟</th>
+                                <th>易用性</th>
+                                <th>成本</th>
+                                <th>混合检索</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>ChromaDB</strong></td>
+                                <td>嵌入式/本地</td>
+                                <td>⭐⭐⭐</td>
+                                <td>⭐⭐</td>
+                                <td>低</td>
+                                <td>⭐⭐⭐⭐⭐</td>
+                                <td>免费</td>
+                                <td>需集成</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Qdrant</strong></td>
+                                <td>自部署/云</td>
+                                <td>⭐⭐⭐⭐⭐</td>
+                                <td>⭐⭐⭐⭐⭐</td>
+                                <td>极低</td>
+                                <td>⭐⭐⭐⭐</td>
+                                <td>开源/云服务</td>
+                                <td>内置</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Milvus</strong></td>
+                                <td>自部署/云</td>
+                                <td>⭐⭐⭐⭐⭐</td>
+                                <td>⭐⭐⭐⭐</td>
+                                <td>中</td>
+                                <td>⭐⭐⭐</td>
+                                <td>开源/云服务</td>
+                                <td>需集成</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Pinecone</strong></td>
+                                <td>纯云服务</td>
+                                <td>⭐⭐⭐⭐⭐</td>
+                                <td>⭐⭐⭐⭐⭐</td>
+                                <td>低</td>
+                                <td>⭐⭐⭐⭐⭐</td>
+                                <td>$35+/月</td>
+                                <td>内置</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Weaviate</strong></td>
+                                <td>自部署/云</td>
+                                <td>⭐⭐⭐⭐</td>
+                                <td>⭐⭐⭐⭐</td>
+                                <td>低</td>
+                                <td>⭐⭐⭐⭐</td>
+                                <td>开源/云服务</td>
+                                <td>⭐⭐⭐⭐⭐</td>
+                            </tr>
+                            <tr>
+                                <td><strong>pgvector</strong></td>
+                                <td>PostgreSQL扩展</td>
+                                <td>⭐⭐</td>
+                                <td>⭐⭐⭐</td>
+                                <td>中</td>
+                                <td>⭐⭐⭐⭐</td>
+                                <td>免费*</td>
+                                <td>⭐⭐⭐⭐⭐</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <p class="table-note">* 需已有PostgreSQL基础设施</p>
+            </section>
+
+            <section class="section">
+                <h2>🔍 各数据库详细分析</h2>
+
+                <div class="db-detailed-cards">
+                    <div class="db-detailed-card">
+                        <div class="db-header">
+                            <span class="db-name">ChromaDB</span>
+                            <span class="db-badge">POC首选</span>
+                        </div>
+                        <div class="db-body">
+                            <div class="db-pros-cons">
+                                <div class="pros">
+                                    <h5>优点</h5>
+                                    <ul>
+                                        <li>安装简单，pip install即可</li>
+                                        <li>API设计直观，学习曲线极低</li>
+                                        <li>Python原生，LangChain/LlamaIndex集成好</li>
+                                        <li>完全免费开源</li>
+                                    </ul>
+                                </div>
+                                <div class="cons">
+                                    <h5>缺点</h5>
+                                    <ul>
+                                        <li>单节点，不适合大规模数据</li>
+                                        <li>生产环境性能有限</li>
+                                        <li>没有云托管服务</li>
+                                        <li>集群方案不成熟</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="db-code">
+                                <pre><code class="language-python"># ChromaDB 快速上手
+import chromadb
+
+client = chromadb.Client()
+collection = client.create_collection("my_collection")
+
+collection.add(
+    documents=["文档内容1", "文档内容2"],
+    ids=["id1", "id2"]
+)
+
+results = collection.query(
+    query_texts=["查询内容"],
+    n_results=2
+)</code></pre>
+                            </div>
+                            <div class="db-best-for">
+                                <strong>适用场景：</strong>
+                                <p>快速POC验证、单机小规模应用（&lt;100万向量）、学习和实验</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="db-detailed-card">
+                        <div class="db-header">
+                            <span class="db-name">Qdrant</span>
+                            <span class="db-badge recommend">生产推荐</span>
+                        </div>
+                        <div class="db-body">
+                            <div class="db-pros-cons">
+                                <div class="pros">
+                                    <h5>优点</h5>
+                                    <ul>
+                                        <li>Rust实现，性能极佳，延迟极低</li>
+                                        <li>支持分布式部署，横向扩展</li>
+                                        <li>内置过滤和分页</li>
+                                        <li>有云托管服务（Qdrant Cloud）</li>
+                                        <li>API友好，文档清晰</li>
+                                    </ul>
+                                </div>
+                                <div class="cons">
+                                    <h5>缺点</h5>
+                                    <ul>
+                                        <li>自部署需要Docker/K8s知识</li>
+                                        <li>生态系统比Milvus年轻</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="db-code">
+                                <pre><code class="language-python"># Qdrant 快速上手
+from qdrant_client import QdrantClient
+
+client = QdrantClient("localhost", port=6333)
+
+results = client.search(
+    collection_name="my_collection",
+    query_vector=[0.1, 0.2, ...],
+    limit=5
+)</code></pre>
+                            </div>
+                            <div class="db-best-for">
+                                <strong>适用场景：</strong>
+                                <p>中等规模生产环境（100万-10亿向量）、需要高性能和低延迟、自部署或混合云</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="db-detailed-card">
+                        <div class="db-header">
+                            <span class="db-name">Milvus</span>
+                            <span class="db-badge">大规模首选</span>
+                        </div>
+                        <div class="db-body">
+                            <div class="db-pros-cons">
+                                <div class="pros">
+                                    <h5>优点</h5>
+                                    <ul>
+                                        <li>最成熟的开源向量数据库</li>
+                                        <li>分布式架构，支持海量数据</li>
+                                        <li>丰富的索引类型（HNSW、IVF等）</li>
+                                        <li>强大的生态系统</li>
+                                        <li>Zilliz Cloud托管服务</li>
+                                    </ul>
+                                </div>
+                                <div class="cons">
+                                    <h5>缺点</h5>
+                                    <ul>
+                                        <li>部署相对复杂</li>
+                                        <li>资源消耗较高</li>
+                                        <li>学习曲线较陡</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="db-code">
+                                <pre><code class="language-python"># Milvus 快速上手
+from pymilvus import connections, Collection
+
+connections.connect(host="localhost", port="19530")
+
+collection = Collection("my_collection")
+collection.load()
+
+results = collection.search(
+    data=[[0.1, 0.2, ...]],
+    anns_field="vector_field",
+    param={"metric_type": "IP", "params": {"nprobe": 10}},
+    limit=5
+)</code></pre>
+                            </div>
+                            <div class="db-best-for">
+                                <strong>适用场景：</strong>
+                                <p>超大规模数据（&gt;10亿向量）、需要严格SLA、有运维能力的企业</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="db-detailed-card">
+                        <div class="db-header">
+                            <span class="db-name">Pinecone</span>
+                            <span class="db-badge">企业级云服务</span>
+                        </div>
+                        <div class="db-body">
+                            <div class="db-pros-cons">
+                                <div class="pros">
+                                    <h5>优点</h5>
+                                    <ul>
+                                        <li>完全托管，零运维</li>
+                                        <li>全球分布，低延迟</li>
+                                        <li>企业级安全和合规</li>
+                                        <li>自动扩展</li>
+                                        <li>与主流AI框架集成</li>
+                                    </ul>
+                                </div>
+                                <div class="cons">
+                                    <h5>缺点</h5>
+                                    <ul>
+                                        <li>成本较高</li>
+                                        <li>数据需上传到云端</li>
+                                        <li>vendor lock-in</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="db-code">
+                                <pre><code class="language-python"># Pinecone 快速上手
+import pinecone
+
+pinecone.init(api_key="your-api-key", environment="us-west1")
+index = pinecone.Index("my-index")
+
+index.query(
+    vector=[0.1, 0.2, ...],
+    top_k=5,
+    include_metadata=True
+)</code></pre>
+                            </div>
+                            <div class="db-best-for">
+                                <strong>适用场景：</strong>
+                                <p>快速上线、无运维能力、数据可上云的团队、需要全球化部署的企业</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="db-detailed-card">
+                        <div class="db-header">
+                            <span class="db-name">Weaviate</span>
+                            <span class="db-badge">混合检索强</span>
+                        </div>
+                        <div class="db-body">
+                            <div class="db-pros-cons">
+                                <div class="pros">
+                                    <h5>优点</h5>
+                                    <ul>
+                                        <li>内置多种Module（文本、图像、PDF等）</li>
+                                        <li>原生支持混合检索</li>
+                                        <li>GraphQL API，功能丰富</li>
+                                        <li>自部署或Weaviate Cloud</li>
+                                    </ul>
+                                </div>
+                                <div class="cons">
+                                    <h5>缺点</h5>
+                                    <ul>
+                                        <li>Module系统较复杂</li>
+                                        <li>文档有时不够清晰</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="db-best-for">
+                                <strong>适用场景：</strong>
+                                <p>需要原生混合检索（向量+关键词）、多模态数据（图文混合）、喜欢Module化设计</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="db-detailed-card">
+                        <div class="db-header">
+                            <span class="db-name">pgvector</span>
+                            <span class="db-badge">成本最优解</span>
+                        </div>
+                        <div class="db-body">
+                            <div class="db-pros-cons">
+                                <div class="pros">
+                                    <h5>优点</h5>
+                                    <ul>
+                                        <li>利用现有PostgreSQL</li>
+                                        <li>无需额外基础设施</li>
+                                        <li>支持ACID事务</li>
+                                        <li>与其他PG表JOIN</li>
+                                        <li>免费</li>
+                                    </ul>
+                                </div>
+                                <div class="cons">
+                                    <h5>缺点</h5>
+                                    <ul>
+                                        <li>性能不如专用向量库</li>
+                                        <li>规模有限（建议&lt;100万）</li>
+                                        <li>向量维度限制（2000维）</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="db-code">
+                                <pre><code class="language-python"># pgvector 快速上手
+from pgvector.psycopg2 import register_vector
+import psycopg2
+
+conn = psycopg2.connect(database="mydb")
+cur = conn.cursor()
+
+cur.execute("CREATE EXTENSION IF NOT EXISTS vector")
+register_vector(conn)
+
+# 创建表
+cur.execute("""
+    CREATE TABLE items (
+        id SERIAL PRIMARY KEY,
+        content TEXT,
+        embedding vector(1536)
+    )
+""")
+
+# 搜索
+cur.execute("""
+    SELECT content, 1 - (embedding <=> %s) as similarity
+    FROM items
+    ORDER BY embedding <=> %s
+    LIMIT 5
+""", (query_vector, query_vector))</code></pre>
+                            </div>
+                            <div class="db-best-for">
+                                <strong>适用场景：</strong>
+                                <p>小规模数据（&lt;100万向量）、已有PostgreSQL基础设施、不想引入新组件、预算有限</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="use-cases" class="section">
+                <h2>🎯 选型决策树</h2>
+
+                <div class="decision-tree">
+                    <div class="decision-question">Q: 数据规模是多少？</div>
+                    <div class="decision-branches">
+                        <div class="branch">
+                            <div class="branch-condition">小于100万向量</div>
+                            <div class="branch-next">
+                                <div class="decision-question">Q: 有现有PostgreSQL？</div>
+                                <div class="branch-yes">✅ 有 → <strong>pgvector</strong></div>
+                                <div class="branch-no">❌ 没有 → <strong>ChromaDB</strong> (快速POC) 或 <strong>Qdrant</strong> (生产)</div>
+                            </div>
+                        </div>
+                        <div class="branch">
+                            <div class="branch-condition">100万 - 10亿向量</div>
+                            <div class="branch-next">
+                                <div class="decision-question">Q: 运维能力如何？</div>
+                                <div class="branch-yes">✅ 能力强 → <strong>Qdrant</strong> 或 <strong>Milvus</strong></div>
+                                <div class="branch-no">❌ 能力弱 → <strong>Pinecone</strong> 或 <strong>Zilliz Cloud</strong></div>
+                            </div>
+                        </div>
+                        <div class="branch">
+                            <div class="branch-condition">超过10亿向量</div>
+                            <div class="branch-result">→ <strong>Milvus</strong> 或 <strong>Pinecone</strong> (云服务)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="senior-recommendation">
+                    <h3>👴 老程序员推荐</h3>
+                    <p>如果你是第一次接触向量数据库，我建议：</p>
+                    <ol>
+                        <li><strong>学习/实验</strong> → ChromaDB，简单上手快</li>
+                        <li><strong>POC验证</strong> → ChromaDB 或 Qdrant</li>
+                        <li><strong>小规模生产</strong> → Qdrant（自部署）或 pgvector（如果有PG）</li>
+                        <li><strong>大规模生产</strong> → Qdrant Cloud 或 Pinecone（不想运维）或 Milvus（有能力运维）</li>
+                    </ol>
+                </div>
+            </section>
+
+            <section class="section">
+                <h2>📈 性能基准参考</h2>
+                <p>以下数据来自公开benchmark，仅供参考（实际性能取决于硬件、数据分布、查询复杂度）：</p>
+                
+                    <div class="table-container">
+                        <table class="comparison-table">
+                            <thead>
+                                <tr>
+                            <th>数据库</th>
+                            <th>QPS (100万向量)</th>
+                            <th>QPS (1000万向量)</th>
+                            <th>延迟 P99</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>ChromaDB</td>
+                            <td>~500</td>
+                            <td>~50</td>
+                            <td>50-100ms</td>
+                        </tr>
+                        <tr>
+                            <td>Qdrant</td>
+                            <td>~2000</td>
+                            <td>~800</td>
+                            <td>10-20ms</td>
+                        </tr>
+                        <tr>
+                            <td>Milvus</td>
+                            <td>~1500</td>
+                            <td>~600</td>
+                            <td>20-50ms</td>
+                        </tr>
+                        <tr>
+                            <td>Pinecone</td>
+                            <td>~1000</td>
+                            <td>~500</td>
+                            <td>30-60ms</td>
+                        </tr>
+                    </tbody>
+                </table>
+                    </div>
+            </section>
+
+            <section class="section navigation-section">
+                <div class="nav-card">
+                    <h3>🚀 开始学习</div>
+                    <p>准备好深入探索了吗？从首页开始，系统学习RAG技术。</p>
+                    <a href="01首页RAG技术入门.html" class="nav-button">返回首页 →</a>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <footer class="footer">
+        <p>RAG 技术全景 | 资深程序员的实战经验总结</p>
+    </footer>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+    <script>
+        function toggleMobileMenu() {
+            const menu = document.getElementById('navMenu');
+            menu.classList.toggle('active');
+        }
+        document.querySelectorAll('.nav-menu a').forEach(link => {
+            link.addEventListener('click', () => {
+                const menu = document.getElementById('navMenu');
+                if (menu.classList.contains('active')) {
+                    menu.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

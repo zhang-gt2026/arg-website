@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG 实战实现 - 代码示例与最佳实践</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+</head>
+<body>
+    <nav class="main-nav">
+        <div class="nav-container">
+            <div class="nav-brand">RAG Master</div>
+            <button class="mobile-menu-toggle" onclick="toggleMobileMenu()">☰</button>
+            <ul class="nav-menu" id="navMenu">
+                <li><a href="简介.html">简介</a></li>
+                <li><a href="01首页RAG技术入门.html">入门</a></li>
+                <li><a href="02深度解析.html">深度解析</a></li>
+                <li><a href="03架构设计.html">架构设计</a></li>
+                <li><a href="04实战实现.html" class="active">实战实现</a></li>
+                <li><a href="05踩坑笔记.html">踩坑笔记</a></li>
+                <li><a href="06向量数据库对比.html">向量数据库</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="page-container">
+        <aside class="sidebar">
+            <div class="sidebar-title">目录导航</div>
+            <ul class="sidebar-menu">
+                <li><a href="#minimal-rag">最小实现</a></li>
+                <li><a href="#advanced-rag">高级RAG</a></li>
+                <li><a href="#langchain-usage">LangChain使用</a></li>
+                <li><a href="#evaluation">效果评估</a></li>
+                <li><a href="#production-tips">生产级建议</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <header class="page-header">
+                <h1>RAG 实战实现</h1>
+                <p class="subtitle">从最小可用到生产级代码示例</p>
+                <div class="header-meta">
+                    <span class="tag">代码</span>
+                    <span class="tag">实战</span>
+                    <span class="tag">示例</span>
+                </div>
+            </header>
+
+            <section id="minimal-rag" class="section">
+                <h2>🚀 最小RAG实现</h2>
+                <p class="section-intro">先跑通最小闭环，理解核心逻辑。再复杂的系统，也是从这个基础演化而来的。</p>
+
+                <div class="code-snippet">
+                    <div class="snippet-header">
+                        <span class="snippet-title">Minimal RAG - 单文件实现 (~100行)</span>
+                    </div>
+                    <pre><code class="language-python">"""
+Minimal RAG 实现
+核心组件：Embedding + Vector Store + LLM Prompt
+"""
+import os
+from typing import List, Tuple
+from dataclasses import dataclass
+
+# 依赖：pip install openai chromadb tiktoken
+import openai
+from openai import OpenAI
+import chromadb
+from chromadb.config import Settings
+import tiktoken
+
+# ============ 配置 ============
+@dataclass
+class Config:
+    openai_api_key: str = os.getenv("OPENAI_API_KEY", "")
+    embedding_model: str = "text-embedding-ada-002"
+    llm_model: str = "gpt-3.5-turbo"
+    embedding_dim: int = 1536
+    collection_name: str = "knowledge_base"
+    top_k: int = 3
+
+cfg = Config()
+
+# ============ 向量存储 ============
+class VectorStore:
+    def __init__(self, persist_dir: str = "./chroma_db"):
+        self.client = chromadb.Client(Settings(
+            persist_directory=persist_dir,
+            anonymized_telemetry=False
+        ))
+        self.collection = self.client.get_or_create_collection(
+            name=cfg.collection_name,
+            metadata={"hnsw:space": "cosine"}
+        )
+    
+    def add_documents(self, documents: List[str], ids: List[str], metas: List[dict] = None):
+        """添加文档到向量库"""
+        embeddings = self._get_embeddings(documents)
+        self.collection.add(
+            embeddings=embeddings,
+            documents=documents,
+            ids=ids,
+            metadatas=metas or [{}] * len(documents)
+        )
+    
+    def search(self, query: str, top_k: int = None) -> List[Tuple[str, float, dict]]:
+        """检索最相似的文档"""
+        query_embedding = self._get_embeddings([query])[0]
+        results = self.collection.query(
+            query_embeddings=[query_embedding],
+            n_results=top_k or cfg.top_k
+        )
+        
+        return [
+            (doc, score, meta)
+            for doc, score, meta in zip(
+                results["documents"][0],
+                results["distances"][0],
+                results["metadatas"][0]
+            )
+        ]
+    
+    def _get_embeddings(self, texts: List[str]) -> List[List[float]]:
+        """调用OpenAI API获取embeddings"""
+        client = OpenAI(api_key=cfg.openai_api_key)
+        response = client.embeddings.create(
+            model=cfg.embedding_model,
+            input=texts
+        )
+        return [item.embedding for item in response.data]
+
+# ============ LLM 生成 ============
+class RAGChain:
+    def __init__(self, vector_store: VectorStore):
+        self.vector_store = vector_store
+        self.encoding = tiktoken.get_encoding("cl100k_base")
+    
+    def query(self, question: str, verbose: bool = False) -> str:
+        """RAG查询"""
+        # 1. 检索相关文档
+        docs = self.vector_store.search(question, cfg.top_k)
+        
+        if verbose:
+            print(f"\n检索到 {len(docs)} 个相关文档:")
+            for i, (doc, score, meta) in enumerate(docs):
+                print(f"  [{i+1}] score={score:.4f} - {doc[:100]}...")
+        
+        # 2. 构建Prompt
+        context = "\n\n".join([doc for doc, _, _ in docs])
+        prompt = self._build_prompt(context, question)
+        
+        # 3. 调用LLM
+        client = OpenAI(api_key=cfg.openai_api_key)
+        response = client.chat.completions.create(
+            model=cfg.llm_model,
+            messages=[
+                {"role": "system", "content": "你是一个helpful的AI助手。"},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.7,
+            max_tokens=500
+        )
+        
+        return response.choices[0].message.content
+    
+    def _build_prompt(self, context: str, question: str) -> str:
+        """构建RAG Prompt"""
+        return f"""基于以下上下文回答问题。如果上下文中没有相关信息，请如实说明。
+
+上下文：
+{context}
+
+问题：{question}
+
+回答："""
+
+# ============ 使用示例 ============
+if __name__ == "__main__":
+    # 初始化
+    store = VectorStore()
+    rag = RAGChain(store)
+    
+    # 添加一些示例文档
+    docs = [
+        "Python是一种高级编程语言，由Guido van Rossum于1991年创建。",
+        "JavaScript是一种脚本语言，最初用于网页交互，现已可用于服务端开发。",
+        "RAG（检索增强生成）是一种结合检索和生成的AI技术。",
+        "向量数据库专门用于存储和检索高维向量数据。",
+        "LangChain是一个用于构建LLM应用的框架。"
+    ]
+    store.add_documents(docs, [f"doc_{i}" for i in range(len(docs))])
+    
+    # 查询
+    answer = rag.query("什么是RAG？", verbose=True)
+    print(f"\n答案：{answer}")</code></pre>
+                </div>
+
+                <div class="dependencies-note">
+                    <h4>📦 依赖安装</h4>
+                    <pre><code class="language-bash">pip install openai chromadb tiktoken langchain langchain-openai</code></pre>
+                </div>
+            </section>
+
+            <section id="advanced-rag" class="section">
+                <h2>🔧 高级RAG实现</h2>
+                <p class="section-intro">生产环境需要的远不止最小闭环。下面是一个更完整的实现。</p>
+
+                <div class="code-snippet">
+                    <div class="snippet-header">
+                        <span class="snippet-title">Advanced RAG - 混合检索 + Rerank</span>
+                    </div>
+                    <pre><code class="language-python">"""
+Advanced RAG 实现
+特性：混合检索 + Rerank + 引用追溯 + 异步处理
+"""
+import asyncio
+from typing import List, Optional, Tuple
+from dataclasses import dataclass, field
+from enum import Enum
+import numpy as np
+
+# ============ 数据模型 ============
+@dataclass
+class Chunk:
+    id: str
+    content: str
+    metadata: dict = field(default_factory=dict)
+    score: float = 0.0
+
+@dataclass  
+class RetrievedResult:
+    chunks: List[Chunk]
+    total_score: float
+
+@dataclass
+class RAGResponse:
+    answer: str
+    sources: List[dict]
+    metadata: dict
+
+# ============ 混合检索器 ============
+class HybridRetriever:
+    """混合检索：向量 + BM25"""
+    
+    def __init__(
+        self,
+        vector_store,
+        bm25_index,
+        embedding_model,
+        alpha: float = 0.7  # 混合权重
+    ):
+        self.vector_store = vector_store
+        self.bm25_index = bm25_index
+        self.embedding_model = embedding_model
+        self.alpha = alpha
+    
+    async def retrieve(
+        self,
+        query: str,
+        top_k: int = 20,
+        reranker = None
+    ) -> RetrievedResult:
+        # 1. 并行执行向量检索和BM25
+        vector_task = self._vector_search(query, top_k * 2)
+        bm25_task = self._bm25_search(query, top_k * 2)
+        
+        vector_results, bm25_results = await asyncio.gather(vector_task, bm25_task)
+        
+        # 2. 分数归一化与融合
+        fused_scores = self._fuse_scores(vector_results, bm25_results)
+        
+        # 3. 初步排序
+        sorted_chunks = sorted(
+            fused_scores.items(),
+            key=lambda x: x[1],
+            reverse=True
+        )[:top_k]
+        
+        chunks = [
+            Chunk(id=doc_id, content=content, metadata=meta, score=score)
+            for (doc_id, content, meta), score in sorted_chunks
+        ]
+        
+        # 4. Rerank (可选)
+        if reranker:
+            chunks = await reranker.rerank(query, chunks, top_k=10)
+        
+        return RetrievedResult(
+            chunks=chunks,
+            total_score=sum(c.score for c in chunks)
+        )
+    
+    async def _vector_search(self, query: str, top_k: int):
+        query_vec = await self.embedding_model.embed(query)
+        return await self.vector_store.search(query_vec, top_k)
+    
+    async def _bm25_search(self, query: str, top_k: int):
+        return self.bm25_index.search(query, top_k)
+    
+    def _fuse_scores(
+        self,
+        vector_results: dict,
+        bm25_results: dict
+    ) -> dict:
+        """分数融合"""
+        all_ids = set(vector_results.keys()) | set(bm25_results.keys())
+        
+        # Min-Max归一化
+        vec_vals = list(vector_results.values())
+        bm25_vals = list(bm25_results.values())
+        
+        fused = {}
+        for doc_id in all_ids:
+            vec_s = (vector_results.get(doc_id, 0) - min(vec_vals)) / (max(vec_vals) - min(vec_vals) + 1e-8)
+            bm25_s = (bm25_results.get(doc_id, 0) - min(bm25_vals)) / (max(bm25_vals) - min(bm25_vals) + 1e-8)
+            fused[doc_id] = self.alpha * vec_s + (1 - self.alpha) * bm25_s
+        
+        return fused
+
+# ============ Reranker ============
+class CrossEncoderReranker:
+    """Cross-Encoder重排序"""
+    
+    def __init__(self, model_name: str = "BAAI/bge-reranker-large"):
+        from sentence_transformers import CrossEncoder
+        self.model = CrossEncoder(model_name)
+    
+    async def rerank(
+        self,
+        query: str,
+        chunks: List[Chunk],
+        top_k: int = 10
+    ) -> List[Chunk]:
+        # 准备句子对
+        pairs = [(query, chunk.content) for chunk in chunks]
+        
+        # 批量预测
+        scores = self.model.predict(pairs)
+        
+        # 更新chunk分数并排序
+        for chunk, score in zip(chunks, scores):
+            chunk.score = float(score)
+        
+        return sorted(chunks, key=lambda x: x.score, reverse=True)[:top_k]
+
+# ============ 完整RAG Pipeline ============
+class AdvancedRAGPipeline:
+    def __init__(
+        self,
+        retriever: HybridRetriever,
+        reranker: Optional[CrossEncoderReranker],
+        llm,
+        prompt_template: str,
+        context_optimizer = None
+    ):
+        self.retriever = retriever
+        self.reranker = reranker
+        self.llm = llm
+        self.prompt_template = prompt_template
+        self.context_optimizer = context_optimizer
+    
+    async def query(
+        self,
+        question: str,
+        return_sources: bool = True
+    ) -> RAGResponse:
+        # 1. 检索
+        results = await self.retriever.retrieve(
+            question,
+            reranker=self.reranker
+        )
+        
+        # 2. 上下文优化（压缩/选择）
+        if self.context_optimizer:
+            context_chunks = await self.context_optimizer.optimize(
+                question,
+                results.chunks
+            )
+        else:
+            context_chunks = results.chunks
+        
+        # 3. 构建Prompt
+        context_text = self._format_context(context_chunks)
+        prompt = self.prompt_template.format(context=context_text, question=question)
+        
+        # 4. 生成
+        answer = await self.llm.generate(prompt)
+        
+        # 5. 构建响应
+        sources = [
+            {
+                "content": chunk.content[:200] + "...",
+                "score": chunk.score,
+                "metadata": chunk.metadata
+            }
+            for chunk in context_chunks[:5]
+        ] if return_sources else []
+        
+        return RAGResponse(
+            answer=answer,
+            sources=sources,
+            metadata={
+                "num_chunks_retrieved": len(results.chunks),
+                "total_score": results.total_score
+            }
+        )
+    
+    def _format_context(self, chunks: List[Chunk]) -> str:
+        formatted = []
+        for i, chunk in enumerate(chunks):
+            formatted.append(f"[文档{i+1}]\n{chunk.content}")
+        return "\n\n".join(formatted)</code></pre>
+                </div>
+            </section>
+
+            <section id="langchain-usage" class="section">
+                <h2>🔗 LangChain使用</h2>
+                <p class="section-intro">LangChain是最流行的RAG框架，但要用好它，需要理解它的核心概念。</p>
+
+                <div class="code-snippet">
+                    <div class="snippet-header">
+                        <span class="snippet-title">LangChain RAG 完整示例</span>
+                    </div>
+                    <pre><code class="language-python">"""
+LangChain RAG 完整示例
+依赖：pip install langchain langchain-openai langchain-community chromadb
+"""
+from langchain_openai import OpenAIEmbeddings, ChatOpenAI
+from langchain_community.vectorstores import Chroma
+from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain.chains import RetrievalQA
+from langchain.prompts import PromptTemplate
+from langchain.document_loaders import DirectoryLoader
+
+# ============ 1. 文档加载与分块 ============
+loader = DirectoryLoader("./docs", glob="**/*.md")
+documents = loader.load()
+
+text_splitter = RecursiveCharacterTextSplitter(
+    chunk_size=800,
+    chunk_overlap=100,
+    length_function=len,
+    separators=["\n\n", "\n", " ", ""]
+)
+
+chunks = text_splitter.split_documents(documents)
+
+# ============ 2. 向量存储 ============
+embeddings = OpenAIEmbeddings()
+
+vectorstore = Chroma.from_documents(
+    documents=chunks,
+    embedding=embeddings,
+    persist_directory="./chroma_db"
+)
+
+# ============ 3. 检索器配置 ============
+retriever = vectorstore.as_retriever(
+    search_type="mmr",  # Maximum Marginal Relevance
+    search_kwargs={
+        "k": 5,
+        "fetch_k": 20,
+        "lambda_mult": 0.7  # MMR参数
+    }
+)
+
+# ============ 4. Prompt模板 ============
+template = """基于以下上下文回答问题。每个答案都要附带来源标记。
+
+上下文：
+{context}
+
+问题：{question}
+
+要求：
+1. 如果上下文中有相关信息，用[来源X]标注
+2. 如果无法从上下文找到答案，直接说明
+3. 回答要准确、简洁、有条理
+
+回答："""
+
+prompt = PromptTemplate(
+    template=template,
+    input_variables=["context", "question"]
+)
+
+# ============ 5. LLM配置 ============
+llm = ChatOpenAI(
+    model_name="gpt-3.5-turbo",
+    temperature=0.7,
+    max_tokens=500
+)
+
+# ============ 6. 构建Chain ============
+qa_chain = RetrievalQA.from_chain_type(
+    llm=llm,
+    chain_type="stuff",  # 还有 map_reduce, refine
+    retriever=retriever,
+    return_source_documents=True,
+    chain_type_kwargs={"prompt": prompt}
+)
+
+# ============ 7. 查询 ============
+result = qa_chain({"query": "RAG是什么意思？"})
+
+print("答案：", result["result"])
+print("\n来源文档：")
+for doc in result["source_documents"]:
+    print(f"- {doc.metadata.get('source', 'unknown')}: {doc.page_content[:100]}...")</code></pre>
+                </div>
+
+                <div class="langchain-tips">
+                    <h4>💡 LangChain 使用技巧</h4>
+                    <ul>
+                        <li><strong>Chain Type选择：</strong>
+                            <ul>
+                                <li><code>stuff</code>：把所有context塞进一个prompt，简单但有长度限制</li>
+                                <li><code>map_reduce</code>：每个chunk单独总结，再合并，适合长文档</li>
+                                <li><code>refine</code>：逐chunk迭代优化，适合需要综合多处信息</li>
+                            </ul>
+                        </li>
+                        <li><strong>自定义Retriever：</strong>实现自己的Retriever接口，组合多个检索源</li>
+                        <li><strong>Callbacks：</strong>用Callbacks监控每个环节的耗时和中间结果</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section id="evaluation" class="section">
+                <h2>📊 效果评估</h2>
+                <p class="section-intro">不评估就优化，都是盲人摸象。</p>
+
+                <div class="code-snippet">
+                    <div class="snippet-header">
+                        <span class="snippet-title">RAG 评估框架</span>
+                    </div>
+                    <pre><code class="language-python">"""
+RAG 评估框架
+评估指标：Context Precision, Answer Correctness, Answer Relevance
+"""
+from typing import List, Dict, Any
+from dataclasses import dataclass
+import asyncio
+
+@dataclass
+class EvaluationResult:
+    context_precision: float
+    answer_relevance: float
+    faithfulness: float
+    answer_correctness: float
+
+class RAGEvaluator:
+    def __init__(self, embedding_model, llm):
+        self.embedding = embedding_model
+        self.llm = llm
+    
+    async def evaluate(
+        self,
+        test_cases: List[dict],
+        rag_pipeline
+    ) -> Dict[str, float]:
+        """
+        评估RAG系统
+        
+        test_cases格式：
+        {
+            "query": "用户问题",
+            "ground_truth": "标准答案",
+            "relevant_docs": ["相关文档ID列表"]
+        }
+        """
+        results = []
+        
+        for case in asyncio.as_completed([
+            self._evaluate_case(case, rag_pipeline) 
+            for case in test_cases
+        ]):
+            results.append(await case)
+        
+        # 聚合结果
+        return self._aggregate_results(results)
+    
+    async def _evaluate_case(self, case: dict, rag_pipeline) -> EvaluationResult:
+        query = case["query"]
+        
+        # 执行RAG
+        response = await rag_pipeline.query(query, return_sources=True)
+        
+        # 1. Context Precision（上下文精确度）
+        context_precision = self._calc_context_precision(
+            response.sources,
+            case.get("relevant_docs", [])
+        )
+        
+        # 2. Answer Relevance（答案相关性）
+        answer_relevance = await self._calc_answer_relevance(
+            query,
+            response.answer
+        )
+        
+        # 3. Faithfulness（忠诚度/无幻觉程度）
+        faithfulness = await self._calc_faithfulness(
+            response.answer,
+            [s["content"] for s in response.sources]
+        )
+        
+        # 4. Answer Correctness（答案正确性，需要ground truth）
+        answer_correctness = 0.0
+        if case.get("ground_truth"):
+            answer_correctness = await self._calc_answer_correctness(
+                response.answer,
+                case["ground_truth"]
+            )
+        
+        return EvaluationResult(
+            context_precision=context_precision,
+            answer_relevance=answer_relevance,
+            faithfulness=faithfulness,
+            answer_correctness=answer_correctness
+        )
+    
+    async def _calc_answer_relevance(self, query: str, answer: str) -> float:
+        """计算答案与问题的相关性"""
+        prompt = f"""评估以下回答与问题的相关性（0-1分）：
+        
+问题：{query}
+回答：{answer}
+
+只返回一个数字分数，0表示完全不相关，1表示完全相关。
+分数："""
+        
+        result = await self.llm.generate(prompt)
+        try:
+            return float(result.strip())
+        except:
+            return 0.0
+    
+    async def _calc_faithfulness(self, answer: str, contexts: List[str]) -> float:
+        """计算答案对上下文的忠诚度"""
+        prompt = f"""给定以下上下文和一个回答，评估回答中有多少内容是基于上下文生成的（0-1分）：
+
+上下文：
+{chr(10).join(contexts)}
+
+回答：
+{answer}
+
+只返回一个数字分数，0表示回答完全捏造，1表示完全基于上下文。
+分数："""
+        
+        result = await self.llm.generate(prompt)
+        try:
+            return float(result.strip())
+        except:
+            return 0.0
+    
+    def _aggregate_results(self, results: List[EvaluationResult]) -> Dict[str, float]:
+        """聚合评估结果"""
+        return {
+            "context_precision": sum(r.context_precision for r in results) / len(results),
+            "answer_relevance": sum(r.answer_relevance for r in results) / len(results),
+            "faithfulness": sum(r.faithfulness for r in results) / len(results),
+            "answer_correctness": sum(r.answer_correctness for r in results) / len(results),
+        }</code></pre>
+                </div>
+            </section>
+
+            <section id="production-tips" class="section">
+                <h2>🏭 生产级建议</h2>
+                
+                <div class="production-checklist">
+                    <div class="checklist-section">
+                        <h4>🔒 安全与权限</h4>
+                        <ul>
+                            <li>□ 实现文档级别的访问控制</li>
+                            <li>□ 对敏感数据进行脱敏处理</li>
+                            <li>□ API认证和限流</li>
+                            <li>□ 日志脱敏，审计追踪</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="checklist-section">
+                        <h4>⚡ 性能优化</h4>
+                        <ul>
+                            <li>□ 实现多级缓存（query cache + result cache）</li>
+                            <li>□ 异步处理非关键路径</li>
+                            <li>□ 批量处理减少API调用</li>
+                            <li>□ 预热常用查询</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="checklist-section">
+                        <h4>📊 监控告警</h4>
+                        <ul>
+                            <li>□ 检索召回率监控</li>
+                            <li>□ LLM响应质量人工抽检</li>
+                            <li>□ API延迟SLA监控</li>
+                            <li>□ 成本超限告警</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="checklist-section">
+                        <h4>🔄 迭代优化</h4>
+                        <ul>
+                            <li>□ 用户反馈收集</li>
+                            <li>□ bad case定期分析</li>
+                            <li>□ 持续更新知识库</li>
+                            <li>□ 定期重新评估和调参</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section class="section navigation-section">
+                <div class="nav-card">
+                    <h3>⚠️ 接下来：踩坑笔记</div>
+                    <p>前辈们踩过的坑，不想你再踩一遍。</p>
+                    <a href="05踩坑笔记.html" class="nav-button">继续阅读 →</a>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <footer class="footer">
+        <p>RAG 技术全景 | 资深程序员的实战经验总结</p>
+    </footer>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+    <script>
+        function toggleMobileMenu() {
+            const menu = document.getElementById('navMenu');
+            menu.classList.toggle('active');
+        }
+        document.querySelectorAll('.nav-menu a').forEach(link => {
+            link.addEventListener('click', () => {
+                const menu = document.getElementById('navMenu');
+                if (menu.classList.contains('active')) {
+                    menu.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG 技术全景 - 资深程序员深度解读</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+</head>
+<body>
+    <nav class="main-nav">
+        <div class="nav-container">
+            <div class="nav-brand">RAG Master</div>
+            <button class="mobile-menu-toggle" onclick="toggleMobileMenu()">☰</button>
+            <ul class="nav-menu" id="navMenu">
+                <li><a href="简介.html">简介</a></li>
+                <li><a href="01首页RAG技术入门.html" class="active">入门</a></li>
+                <li><a href="02深度解析.html">深度解析</a></li>
+                <li><a href="03架构设计.html">架构设计</a></li>
+                <li><a href="04实战实现.html">实战实现</a></li>
+                <li><a href="05踩坑笔记.html">踩坑笔记</a></li>
+                <li><a href="06向量数据库对比.html">向量数据库</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="page-container">
+        <aside class="sidebar">
+            <div class="sidebar-title">目录导航</div>
+            <ul class="sidebar-menu">
+                <li><a href="#what-is-rag">什么是RAG</a></li>
+                <li><a href="#core-principle">核心原理</a></li>
+                <li><a href="#architecture">基本架构</a></li>
+                <li><a href="#vs-llm">vs 传统大模型</a></li>
+                <li><a href="#scenarios">应用场景</a></li>
+                <li><a href="#advantages">技术优势</a></li>
+                <li><a href="#limitations">局限性</a></li>
+                <li><a href="#glossary">术语表</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <header class="page-header">
+                <h1>RAG 技术入门</h1>
+                <p class="subtitle">Retrieval-Augmented Generation | 检索增强生成</p>
+                <div class="header-meta">
+                    <span class="tag">AI</span>
+                    <span class="tag">RAG</span>
+                    <span class="tag">LLM</span>
+                </div>
+            </header>
+
+            <section id="what-is-rag" class="section">
+                <h2>📖 什么是 RAG？</h2>
+                <div class="concept-card">
+                    <div class="card-icon">🔍</div>
+                    <div class="card-content">
+                        <h3>核心定义</h3>
+                        <p><strong>RAG（Retrieval-Augmented Generation）</strong>，即<strong>检索增强生成</strong>，是一种将「信息检索」与「生成式AI」相结合的技术架构。它不是一项全新的发明，而是工程实践中的务实选择——用成熟的检索技术弥补大语言模型的短板。</p>
+                    </div>
+                </div>
+                
+                <div class="analogy-block">
+                    <div class="analogy-icon">💡</div>
+                    <div class="analogy-content">
+                        <strong>老程序员的角度：</strong> 这就像当年我们不用把所有代码都塞进一个巨大的switch语句，而是学会拆分函数、引入配置表。RAG不过是把这个思想用在了AI时代——别让模型记住所有东西，让它学会查表。
+                    </div>
+                </div>
+            </section>
+
+            <section id="core-principle" class="section">
+                <h2>⚙️ 核心原理</h2>
+                <p class="section-intro">RAG的工作流程可以归结为三个步骤，理解这个流程比记住任何框架都重要。</p>
+                
+                <div class="flow-diagram">
+                    <div class="flow-step">
+                        <div class="step-number">1</div>
+                        <div class="step-content">
+                            <h4>Query Processing</h4>
+                            <p>用户问题被转换为向量表示（Embedding）</p>
+                        </div>
+                    </div>
+                    <div class="flow-arrow">→</div>
+                    <div class="flow-step">
+                        <div class="step-number">2</div>
+                        <div class="step-content">
+                            <h4>Retrieval</h4>
+                            <p>在向量数据库中检索最相关的Top-K文档</p>
+                        </div>
+                    </div>
+                    <div class="flow-arrow">→</div>
+                    <div class="flow-step">
+                        <div class="step-number">3</div>
+                        <div class="step-content">
+                            <h4>Generation</h4>
+                            <p>将检索结果作为上下文喂给LLM生成回答</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="code-snippet">
+                    <div class="snippet-header">
+                        <span class="snippet-title">伪代码表示</span>
+                    </div>
+                    <pre><code class="language-python"># RAG 核心逻辑
+def rag_query(question: str) -> str:
+    # Step 1: 向量化用户问题
+    query_vector = embed_model.encode(question)
+    
+    # Step 2: 检索最相关的文档
+    relevant_docs = vector_db.search(query_vector, top_k=5)
+    
+    # Step 3: 构建Prompt
+    context = "\n".join([doc.content for doc in relevant_docs])
+    prompt = f"基于以下内容回答问题：\n{context}\n\n问题：{question}"
+    
+    # Step 4: LLM生成
+    answer = llm.generate(prompt)
+    
+    return answer</code></pre>
+                </div>
+            </section>
+
+            <section id="architecture" class="section">
+                <h2>🏗️ 基本架构</h2>
+                <p class="section-intro">RAG系统看似简单，但每个模块都有大量工程细节需要注意。</p>
+                
+                <div class="architecture-grid">
+                    <div class="arch-module retrieval">
+                        <div class="module-header">🔎 检索模块 (Retrieval)</div>
+                        <div class="module-body">
+                            <ul>
+                                <li><strong>Embedding Model</strong> - 文本向量化</li>
+                                <li><strong>Vector Index</strong> - 索引结构</li>
+                                <li><strong>Similarity Search</strong> - 相似度计算</li>
+                                <li><strong>Reranker</strong> - 结果重排（可选）</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <div class="arch-module knowledge">
+                        <div class="module-header">📚 知识库 (Knowledge Base)</div>
+                        <div class="module-body">
+                            <ul>
+                                <li><strong>Document Loader</strong> - 文档加载</li>
+                                <li><strong>Text Splitter</strong> - 文本分块</li>
+                                <li><strong>Metadata Store</strong> - 元数据存储</li>
+                                <li><strong>Vector Store</strong> - 向量存储</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <div class="arch-module generation">
+                        <div class="module-header">🧠 生成模块 (Generation)</div>
+                        <div class="module-body">
+                            <ul>
+                                <li><strong>Prompt Template</strong> - Prompt模板</li>
+                                <li><strong>LLM</strong> - 大语言模型</li>
+                                <li><strong>Output Parser</strong> - 输出解析</li>
+                                <li><strong>Citation</strong> - 引用追溯（可选）</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="warning-box">
+                    <strong>⚠️ 经验之谈：</strong> 这三个模块看起来独立，但工程实践中最大的坑往往在模块之间的数据传递上。分块大小、向量维度、检索阈值——这些参数没有银弹，必须根据实际数据调优。
+                </div>
+            </section>
+
+            <section id="vs-llm" class="section">
+                <h2>⚖️ RAG vs 传统大语言模型</h2>
+                
+                <table class="comparison-table">
+                    <thead>
+                        <tr>
+                            <th>维度</th>
+                            <th>传统大语言模型</th>
+                            <th>RAG</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>知识来源</td>
+                            <td>训练数据（固定、有截止日期）</td>
+                            <td>外部知识库（可实时更新）</td>
+                        </tr>
+                        <tr>
+                            <td>知识更新</td>
+                            <td class="negative">需要重新训练或微调</td>
+                            <td class="positive">直接更新知识库即可</td>
+                        </tr>
+                        <tr>
+                            <td>幻觉问题</td>
+                            <td class="negative">严重（可能一本正经地胡说八道）</td>
+                            <td class="positive">有据可查，降低幻觉风险</td>
+                        </tr>
+                        <tr>
+                            <td>可解释性</td>
+                            <td class="negative">黑盒，难以追溯答案来源</td>
+                            <td class="positive">可提供引用来源</td>
+                        </tr>
+                        <tr>
+                            <td>成本</td>
+                            <td>训练成本极高，推理成本低</td>
+                            <td>推理成本略高，但更新成本低</td>
+                        </tr>
+                        <tr>
+                            <td>数据安全</td>
+                            <td class="negative">数据需上传到第三方</td>
+                            <td class="positive">知识库可完全私有化部署</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <section id="scenarios" class="section">
+                <h2>💡 主要应用场景</h2>
+                
+                <div class="scenario-cards">
+                    <div class="scenario-card">
+                        <div class="scenario-icon">🏢</div>
+                        <h4>企业知识库</h4>
+                        <p>内部文档、HR政策、技术手册的智能问答</p>
+                    </div>
+                    <div class="scenario-card">
+                        <div class="scenario-icon">🏥</div>
+                        <h4>医疗健康</h4>
+                        <p>医学文献检索、临床决策支持</p>
+                    </div>
+                    <div class="scenario-card">
+                        <div class="scenario-icon">⚖️</div>
+                        <h4>法律合规</h4>
+                        <p>法规检索、合同分析、合规检查</p>
+                    </div>
+                    <div class="scenario-card">
+                        <div class="scenario-icon">💰</div>
+                        <h4>金融分析</h4>
+                        <p>研报分析、风险评估、投资研究</p>
+                    </div>
+                    <div class="scenario-card">
+                        <div class="scenario-icon">🛒</div>
+                        <h4>电商零售</h4>
+                        <p>商品推荐、客服机器人、评论分析</p>
+                    </div>
+                    <div class="scenario-card">
+                        <div class="scenario-icon">🔬</div>
+                        <h4>科研教育</h4>
+                        <p>文献综述、论文写作、实验设计</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="advantages" class="section">
+                <h2>✅ 技术优势</h2>
+                
+                <div class="advantage-grid">
+                    <div class="advantage-item">
+                        <div class="advantage-icon">🎯</div>
+                        <div class="advantage-text">
+                            <strong>准确性提升</strong>
+                            <p>基于真实数据生成，从源头减少幻觉</p>
+                        </div>
+                    </div>
+                    <div class="advantage-item">
+                        <div class="advantage-icon">⏰</div>
+                        <div class="advantage-text">
+                            <strong>实时性保证</strong>
+                            <p>知识库更新即刻生效，无需等待模型训练</p>
+                        </div>
+                    </div>
+                    <div class="advantage-item">
+                        <div class="advantage-icon">🔍</div>
+                        <div class="advantage-text">
+                            <strong>可追溯性</strong>
+                            <p>答案附带引用来源，支持人工审核</p>
+                        </div>
+                    </div>
+                    <div class="advantage-item">
+                        <div class="advantage-icon">💰</div>
+                        <div class="advantage-text">
+                            <strong>成本可控</strong>
+                            <p>无需昂贵的模型微调，迭代成本低</p>
+                        </div>
+                    </div>
+                    <div class="advantage-item">
+                        <div class="advantage-icon">🔒</div>
+                        <div class="advantage-text">
+                            <strong>数据主权</strong>
+                            <p>敏感数据可完全私有化部署</p>
+                        </div>
+                    </div>
+                    <div class="advantage-item">
+                        <div class="advantage-icon">🧩</div>
+                        <div class="advantage-text">
+                            <strong>模块解耦</strong>
+                            <p>各组件可独立替换和升级</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="limitations" class="section">
+                <h2>⚠️ 局限性</h2>
+                
+                <div class="limitation-list">
+                    <div class="limitation-item">
+                        <div class="limitation-warning">📚</div>
+                        <div class="limitation-content">
+                            <strong>知识库质量依赖</strong>
+                            <p>Garbage in, garbage out。如果知识库内容质量差、更新慢，RAG也救不了你。</p>
+                        </div>
+                    </div>
+                    <div class="limitation-item">
+                        <div class="limitation-warning">🔍</div>
+                        <div class="limitation-content">
+                            <strong>检索准确性挑战</strong>
+                            <p>语义搜索不完美，同义词、多义词问题长期存在。检索错了，后面的努力全白费。</p>
+                        </div>
+                    </div>
+                    <div class="limitation-item">
+                        <div class="limitation-warning">📏</div>
+                        <div class="limitation-content">
+                            <strong>上下文长度限制</strong>
+                            <p>LLM的上下文窗口有限，不能把所有检索结果都塞进去。分块策略直接影响效果。</p>
+                        </div>
+                    </div>
+                    <div class="limitation-item">
+                        <div class="limitation-warning">⚡</div>
+                        <div class="limitation-content">
+                            <strong>延迟增加</strong>
+                            <p>检索+生成的双重延迟，对延迟敏感的场景需要优化。</p>
+                        </div>
+                    </div>
+                    <div class="limitation-item">
+                        <div class="limitation-warning">🔧</div>
+                        <div class="limitation-content">
+                            <strong>系统工程复杂度</strong>
+                            <p>不是调一个API就完事了，需要考虑数据管道、索引维护、多路召回等。</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="glossary" class="section">
+                <h2>📖 关键术语表</h2>
+                
+                <dl class="glossary-list">
+                    <div class="glossary-item">
+                        <dt>LLM (Large Language Model)</dt>
+                        <dd>大语言模型，能够理解和生成人类语言的大型神经网络模型</dd>
+                    </div>
+                    <div class="glossary-item">
+                        <dt>Embedding (嵌入向量)</dt>
+                        <dd>将文本转换为固定维度向量的技术，使语义相似的内容在向量空间中距离更近</dd>
+                    </div>
+                    <div class="glossary-item">
+                        <dt>Vector Database</dt>
+                        <dd>专门存储和检索向量数据的数据库，如Pinecone、Milvus、Chroma等</dd>
+                    </div>
+                    <div class="glossary-item">
+                        <dt>Chunking (分块)</dt>
+                        <dd>将长文档切分成适合检索和放入上下文的小段</dd>
+                    </div>
+                    <div class="glossary-item">
+                        <dt>Similarity Search</dt>
+                        <dd>基于向量距离（如余弦相似度）找到最相似内容的搜索方式</dd>
+                    </div>
+                    <div class="glossary-item">
+                        <dt>Reranker</dt>
+                        <dd>对初步检索结果进行更精确的二次排序，提高相关性</dd>
+                    </div>
+                    <div class="glossary-item">
+                        <dt>Hallucination (幻觉)</dt>
+                        <dd>AI生成的内容看似合理但实际与事实不符或无法验证</dd>
+                    </div>
+                    <div class="glossary-item">
+                        <dt>Prompt Template</dt>
+                        <dd>预定义的Prompt格式，用于结构化地组合检索内容和用户问题</dd>
+                    </div>
+                </dl>
+            </section>
+
+            <section class="section navigation-section">
+                <div class="nav-card">
+                    <h3>🚀 继续深入学习</div>
+                    <p>准备好了吗？让我们继续探索RAG的深层原理和实战技巧。</p>
+                    <a href="02深度解析.html" class="nav-button">进入深度解析 →</a>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <footer class="footer">
+        <p>RAG 技术全景 | 资深程序员的实战经验总结</p>
+    </footer>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+    <script>
+        function toggleMobileMenu() {
+            const menu = document.getElementById('navMenu');
+            menu.classList.toggle('active');
+        }
+        
+        // 点击导航链接后关闭移动菜单
+        document.querySelectorAll('.nav-menu a').forEach(link => {
+            link.addEventListener('click', () => {
+                const menu = document.getElementById('navMenu');
+                if (menu.classList.contains('active')) {
+                    menu.classList.remove('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
